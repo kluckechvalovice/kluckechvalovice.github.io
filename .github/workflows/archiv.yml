@@ -1,0 +1,172 @@
+# Archivář: po každé změně úvodní stránky přenese nové zprávy do archYYYY.html
+name: Archivace zpráv z úvodní stránky
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "index.html"
+      - "arch20*.html"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: archivace
+  cancel-in-progress: false
+
+jobs:
+  archivuj:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Přenést nové zprávy do archivu
+        run: |
+          cat > /tmp/archivuj.py <<'PYEOF'
+          #!/usr/bin/env python3
+          """Archivář: nové záznamy z index.html přenese do archYYYY.html.
+
+          - Záznam = <div class="three columns"> s nadpisem <h3> na index.html.
+          - Při prvním spuštění si jen zapamatuje, co na úvodní stránce už je (nic nepřenáší).
+          - Každý další nový nadpis zapíše do archivu roku, kdy byl zveřejněn,
+            na místo značky AUTO-ARCHIV (nové záznamy tedy přibývají na konec).
+          - Když záznam z archivu zmizí (např. přepsáním starší kopií), vloží ho znovu.
+          """
+          import html, json, os, re, sys
+          from datetime import datetime
+          from zoneinfo import ZoneInfo
+
+          ROOT = sys.argv[1] if len(sys.argv) > 1 else "."
+          STAV = os.path.join(ROOT, ".github", "archiv-stav.json")
+          ZNACKA = "<!-- AUTO-ARCHIV:"
+
+
+          def cti(p):
+              with open(p, "rb") as f:
+                  return f.read().decode("utf-8")
+
+
+          def pis(p, s):
+              with open(p, "wb") as f:
+                  f.write(s.encode("utf-8"))
+
+
+          def bez_komentaru(s):
+              return re.sub(r"<!--.*?-->", "", s, flags=re.S)
+
+
+          def klic(nadpis):
+              t = html.unescape(re.sub(r"<[^>]+>", "", nadpis))
+              return re.sub(r"\s+", " ", t).strip().lower()
+
+
+          def zaznamy_z_indexu(s):
+              s = bez_komentaru(s)
+              out = []
+              for m in re.finditer(r'<div class="three columns">\s*<h3>(.*?)</h3>(.*?)</div>', s, re.S):
+                  nadpis = re.sub(r"\s+", " ", m.group(1)).strip()
+                  telo = m.group(2)
+                  d = re.search(r'dropcap[^>]*title="([^"]*)"', telo)
+                  datum = d.group(1).strip() if d else ""
+                  if "/" in datum:
+                      a, b = datum.split("/", 1)
+                      datum = f"{a.strip()}/ {b.strip()}"
+                  fotky = re.findall(r'<a\s+href="([^"]+)"[^>]*>\s*<img\s+src="([^"]+)"', telo, re.S)
+                  text = re.sub(r'<span class="dropcap[^>]*>\s*</span>', "", telo)
+                  text = re.sub(r"<a\s[^>]*>\s*<img[^>]*>\s*</a>", "", text, flags=re.S)
+                  text = re.sub(r"</?p[^>]*>", "", text)
+                  text = re.sub(r"(\s*<br\s*/?>\s*)+$", "", text.strip())
+                  text = re.sub(r"^(\s*<br\s*/?>\s*)+", "", text).strip()
+                  out.append({"nadpis": nadpis, "klic": klic(nadpis), "datum": datum, "fotky": fotky, "text": text})
+              return out
+
+
+          def blok(z):
+              obr = []
+              for i, (velka, nahled) in enumerate(z["fotky"]):
+                  okraj = "25px" if i == len(z["fotky"]) - 1 else "10px"
+                  obr.append(
+                      f'<a href="{velka}" data-lightbox="{html.escape(z["nadpis"])}" data-title="{html.escape(z["nadpis"])}">\n'
+                      f'   <img src="{nahled}" alt="{html.escape(z["nadpis"])}" style="width:100%; margin-bottom: {okraj}" loading="lazy" decoding="async"> </a>'
+                  )
+              return (
+                  '       <div class="blog_post">\n'
+                  '          <div class="twelve columns" style="margin-bottom: 5px">         \n'
+                  f'            <h5 style="margin-bottom:0"> {z["nadpis"]} </h5>          \n'
+                  f'          <p> <span class="lsf-icon" title="calender">{z["datum"]}</span>                                 \n'
+                  '           <div class="two columns">   ' + "\n           ".join(obr) + "   </div>          \n"
+                  '           <div class="ten columns" >                                \n'
+                  f'          <p>   {z["text"]}\n'
+                  "        </p>\n"
+                  "        </div>        \n"
+                  "      </div> </div>       \n"
+                  "      \n"
+              )
+
+
+          def v_archivu(s, k):
+              return any(klic(h) == k for h in re.findall(r"<h5[^>]*>(.*?)</h5>", bez_komentaru(s), re.S))
+
+
+          def main():
+              zaznamy = zaznamy_z_indexu(cti(os.path.join(ROOT, "index.html")))
+              if not os.path.exists(STAV):
+                  os.makedirs(os.path.dirname(STAV), exist_ok=True)
+                  stav = {z["klic"]: None for z in zaznamy}
+                  pis(STAV, json.dumps(stav, ensure_ascii=False, indent=1) + "\n")
+                  print(f"První spuštění: zapamatováno {len(stav)} stávajících záznamů, nic se nepřenáší.")
+                  return
+              stav = json.loads(cti(STAV))
+              rok = datetime.now(ZoneInfo("Europe/Prague")).year
+              chyby = 0
+              for z in zaznamy:
+                  if z["klic"] not in stav:
+                      stav[z["klic"]] = rok
+                      print(f"Nový záznam: {z['nadpis']} -> arch{rok}.html")
+                  r = stav[z["klic"]]
+                  if r is None:
+                      continue
+                  p = os.path.join(ROOT, f"arch{r}.html")
+                  if not os.path.exists(p):
+                      print(f"CHYBA: soubor arch{r}.html neexistuje, záznam '{z['nadpis']}' nelze archivovat.")
+                      chyby += 1
+                      continue
+                  s = cti(p)
+                  if v_archivu(s, z["klic"]):
+                      continue
+                  i = s.find(ZNACKA)
+                  if i < 0:
+                      print(f"CHYBA: v arch{r}.html chybí značka AUTO-ARCHIV, záznam '{z['nadpis']}' nelze vložit.")
+                      chyby += 1
+                      continue
+                  nl = "\r\n" if "\r\n" in s else "\n"
+                  s = s[:i] + blok(z).replace("\n", nl) + s[i:]
+                  pis(p, s)
+                  print(f"Vloženo do arch{r}.html: {z['nadpis']}")
+              pis(STAV, json.dumps(stav, ensure_ascii=False, indent=1) + "\n")
+              sys.exit(1 if chyby else 0)
+
+
+          if __name__ == "__main__":
+              main()
+          PYEOF
+          python3 /tmp/archivuj.py .
+
+      - name: Uložit změny
+        run: |
+          git config user.name "Archivář"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A arch20*.html .github/archiv-stav.json
+          if git diff --cached --quiet; then
+            echo "Nic nového k archivaci."
+            exit 0
+          fi
+          git commit -m "Archiv: nové zprávy z úvodní stránky"
+          git push
+          # vyžádat nové zveřejnění webu, aby byl archiv hned vidět
+          gh api -X POST "repos/${{ github.repository }}/pages/builds" || true
+        env:
+          GH_TOKEN: ${{ github.token }}
