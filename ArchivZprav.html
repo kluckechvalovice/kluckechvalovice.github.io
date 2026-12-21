@@ -80,6 +80,12 @@ type=text/javascript></script>
   .az-pop a { display: inline-block; min-width: 38px; margin: 2px; padding: 3px 4px; text-align: center;
               background: #fff; color: #222; font-size: 12px; line-height: 16px; border-radius: 2px; }
   .az-pop a:hover { background: #2ba6cb; color: #fff; }
+  .az-kronika { display: flex; flex-wrap: wrap; gap: 30px; }
+  .az-kr-sl { flex: 1 1 320px; }
+  .az-kr-sl h4 { font-size: 16px; margin: 0 0 8px 0; border-bottom: 1px solid #ddd; padding-bottom: 4px; }
+  .az-kr-rok { padding: 5px 0; border-bottom: 1px dotted #e5e5e5; font-size: 13px; line-height: 20px; scroll-margin-top: 20px; }
+  .az-kr-rok b { display: inline-block; width: 46px; color: #555; }
+  .az-kr-rok:target { background: #fff6d6; }
 </style>
     <div class="row">
       <div class="twelve columns">
@@ -168,6 +174,62 @@ type=text/javascript></script>
           <div class="az-pop"><a href="gall-2019-SDH-Dobrovitov.html" title="Hasiči 2019">2019</a> <a href="gall-2018-hasici-vlkanec.html" title="Hasiči 2018">2018</a> <a href="gall-2016-120hasici.html" title="Hasiči 2016">2016</a> <a href="gall-2011-hasicarna.html" title="Hasiči 2011">2011</a></div>
           <div class="az-nazev">Hasiči <span>4×</span></div>
         </div>
+        <!-- KRONIKA-KARTY -->
+        <div class="az-karta" tabindex="0">
+          <img src="nahledy/Foto/2019/2019-baby.jpg" alt="Narození">
+          <div class="az-pop"><a href="#nar-2024" title="Narození 2024">2024</a> <a href="#nar-2023" title="Narození 2023">2023</a> <a href="#nar-2021" title="Narození 2021">2021 (2)</a> <a href="#nar-2020" title="Narození 2020">2020</a> <a href="#nar-2019" title="Narození 2019">2019</a> <a href="#nar-2017" title="Narození 2017">2017</a> <a href="#nar-2016" title="Narození 2016">2016 (6)</a> <a href="#nar-2015" title="Narození 2015">2015 (2)</a> <a href="#nar-2012" title="Narození 2012">2012 (2)</a> <a href="#nar-2008" title="Narození 2008">2008</a> <a href="#nar-2001" title="Narození 2001">2001</a></div>
+          <div class="az-nazev">Narození <span>19</span></div>
+        </div>
+        <div class="az-karta" tabindex="0">
+          <img src="nahledy/Foto/2019/2019-svicka.jpg" alt="Poslední rozloučení">
+          <div class="az-pop"><a href="#um-2025" title="Poslední rozloučení 2025">2025 (2)</a> <a href="#um-2024" title="Poslední rozloučení 2024">2024 (2)</a> <a href="#um-2023" title="Poslední rozloučení 2023">2023 (4)</a> <a href="#um-2022" title="Poslední rozloučení 2022">2022 (3)</a> <a href="#um-2021" title="Poslední rozloučení 2021">2021 (4)</a> <a href="#um-2020" title="Poslední rozloučení 2020">2020</a> <a href="#um-2019" title="Poslední rozloučení 2019">2019 (7)</a> <a href="#um-2018" title="Poslední rozloučení 2018">2018 (3)</a> <a href="#um-2017" title="Poslední rozloučení 2017">2017 (3)</a> <a href="#um-2015" title="Poslední rozloučení 2015">2015</a> <a href="#um-2014" title="Poslední rozloučení 2014">2014</a> <a href="#um-2012" title="Poslední rozloučení 2012">2012</a> <a href="#um-2011" title="Poslední rozloučení 2011">2011</a> <a href="#um-2008" title="Poslední rozloučení 2008">2008</a> <a href="#um-2006" title="Poslední rozloučení 2006">2006</a> <a href="#um-2000" title="Poslední rozloučení 2000">2000</a></div>
+          <div class="az-nazev">Poslední rozloučení <span>36</span></div>
+        </div>
+        <!-- /KRONIKA-KARTY -->
+
+    <div class="row az-blok">
+      <div class="twelve columns">
+        <h3>Narození a poslední rozloučení</h3>
+        <p class="az-tip">Kliknutím na jméno se otevře zpráva v archivu daného roku.</p>
+        <div class="az-kronika">
+        <!-- KRONIKA-SEZNAM -->
+        <div class="az-kr-sl">
+          <h4>Narození</h4>
+          <div class="az-kr-rok" id="nar-2024"><b>2024</b> <a href="arch2024.html#n-alfred-2024">Alfréd</a></div>
+          <div class="az-kr-rok" id="nar-2023"><b>2023</b> <a href="arch2023.html#n-mikulas-2023">Mikuláš</a></div>
+          <div class="az-kr-rok" id="nar-2021"><b>2021</b> <a href="arch2021.html#n-ema-2021">Ema</a> · <a href="arch2021.html#n-filip-2021">Filip</a></div>
+          <div class="az-kr-rok" id="nar-2020"><b>2020</b> <a href="arch2020.html#n-ella-2020">Ella</a></div>
+          <div class="az-kr-rok" id="nar-2019"><b>2019</b> <a href="arch2019.html#n-rozalie-2019">Rozálie</a></div>
+          <div class="az-kr-rok" id="nar-2017"><b>2017</b> <a href="arch2017.html#n-tonik-2017">Toník</a></div>
+          <div class="az-kr-rok" id="nar-2016"><b>2016</b> <a href="arch2016.html#n-adrianka-2016">Adrianka</a> · <a href="arch2016.html#n-amalka-2016">Amálka</a> · <a href="arch2016.html#n-sara-2016">Sára</a> · <a href="arch2016.html#n-verunka-2016">Verunka</a> · <a href="arch2016.html#n-natalka-2016">Natálka</a> · <a href="arch2016.html#n-tonik-2016">Toník</a></div>
+          <div class="az-kr-rok" id="nar-2015"><b>2015</b> <a href="arch2015.html#n-jenik-2015">Jeník</a> · <a href="arch2015.html#n-emicka-2015">Emička</a></div>
+          <div class="az-kr-rok" id="nar-2012"><b>2012</b> <a href="arch2012.html#n-natalka-2012">Natálka</a> · <a href="arch2012.html#n-nikolka-2012">Nikolka</a></div>
+          <div class="az-kr-rok" id="nar-2008"><b>2008</b> <a href="arch2000.html#n-jakub-2008">Jakub</a></div>
+          <div class="az-kr-rok" id="nar-2001"><b>2001</b> <a href="arch2000.html#n-lucie-2001">Lucie</a></div>
+        </div>
+        <div class="az-kr-sl">
+          <h4>Poslední rozloučení</h4>
+          <div class="az-kr-rok" id="um-2025"><b>2025</b> <a href="arch2025.html#z-josef-v-2025">Josef V.</a> · <a href="arch2025.html#z-vaclav-s-2025">Václav Š.</a></div>
+          <div class="az-kr-rok" id="um-2024"><b>2024</b> <a href="arch2024.html#z-miloslava-r-2024">Miloslava R.</a> · <a href="arch2024.html#z-karel-k-2024">Karel K.</a></div>
+          <div class="az-kr-rok" id="um-2023"><b>2023</b> <a href="arch2023.html#z-marie-s-2023">Marie Š.</a> · <a href="arch2023.html#z-marie-p-2023">Marie P.</a> · <a href="arch2023.html#z-alena-k-2023">Alena K.</a> · <a href="arch2023.html#z-milan-zeleny-2023">Milan Zelený</a></div>
+          <div class="az-kr-rok" id="um-2022"><b>2022</b> <a href="arch2022.html#z-frantisek-s-2022">František Š.</a> · <a href="arch2022.html#z-miloslav-k-2022">Miloslav K.</a> · <a href="arch2022.html#z-jan-s-2022">Jan S.</a></div>
+          <div class="az-kr-rok" id="um-2021"><b>2021</b> <a href="arch2021.html#z-tomas-c-2021">Tomáš Č.</a> · <a href="arch2021.html#z-jaroslav-p-2021">Jaroslav P.</a> · <a href="arch2021.html#z-karel-m-2021">Karel M.</a> · <a href="arch2021.html#z-miroslav-m-2021">Miroslav M.</a></div>
+          <div class="az-kr-rok" id="um-2020"><b>2020</b> <a href="arch2020.html#z-jan-e-2020">Jan E.</a></div>
+          <div class="az-kr-rok" id="um-2019"><b>2019</b> <a href="arch2019.html#z-marie-p-2019">Marie P.</a> · <a href="arch2019.html#z-vaclav-m-2019">Václav M.</a> · <a href="arch2019.html#z-petr-2019">Petr</a> · <a href="arch2019.html#z-anna-s-2019">Anna S.</a> · <a href="arch2019.html#z-josef-j-2019">Josef J.</a> · <a href="arch2019.html#z-marie-k-2019">Marie K.</a> · <a href="arch2019.html#z-karel-n-2019">Karel N.</a></div>
+          <div class="az-kr-rok" id="um-2018"><b>2018</b> <a href="arch2018.html#z-jan-z-2018">Jan Z.</a> · <a href="arch2018.html#z-josef-2018">Josef</a> · <a href="arch2018.html#z-vlastimil-2018">Vlastimil</a></div>
+          <div class="az-kr-rok" id="um-2017"><b>2017</b> <a href="arch2017.html#z-ruzena-p-2017">Růžena P.</a> · <a href="arch2017.html#z-josef-s-2017">Josef Š.</a> · <a href="arch2017.html#z-bohuslav-b-2017">Bohuslav B.</a></div>
+          <div class="az-kr-rok" id="um-2015"><b>2015</b> <a href="arch2015.html#z-vaclav-2015">Václav</a></div>
+          <div class="az-kr-rok" id="um-2014"><b>2014</b> <a href="arch2014.html#z-marie-2014">Marie</a></div>
+          <div class="az-kr-rok" id="um-2012"><b>2012</b> <a href="arch2012.html#z-oldrich-2012">Oldřich</a></div>
+          <div class="az-kr-rok" id="um-2011"><b>2011</b> <a href="arch2000.html#z-josef-v-2011">Josef V.</a></div>
+          <div class="az-kr-rok" id="um-2008"><b>2008</b> <a href="arch2000.html#z-josef-b-2008">Josef B.</a></div>
+          <div class="az-kr-rok" id="um-2006"><b>2006</b> <a href="arch2000.html#z-josef-pr-2006">Josef Pr.</a></div>
+          <div class="az-kr-rok" id="um-2000"><b>2000</b> <a href="arch2000.html#z-josef-v-2000">Josef V.</a></div>
+        </div>
+        <!-- /KRONIKA-SEZNAM -->
+        </div>
+      </div>
+    </div>
         </div>
       </div>
     </div>
