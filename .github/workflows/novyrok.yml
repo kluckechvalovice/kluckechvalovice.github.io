@@ -1,0 +1,166 @@
+# NovyRok: každého 1. ledna v 1:00 (českého času) založí archiv nového roku
+name: NovyRok
+
+on:
+  schedule:
+    - cron: "0 0 1 1 *"   # 00:00 UTC = 1:00 v Praze
+  workflow_dispatch:
+    inputs:
+      rok:
+        description: "Rok (nevyplňujte = aktuální rok)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: archivace
+  cancel-in-progress: false
+
+jobs:
+  novyrok:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Založit archiv nového roku a doplnit odkazy
+        run: |
+          cat > /tmp/novyrok.py <<'PYEOF'
+          #!/usr/bin/env python3
+          """NovyRok: založí archYYYY.html pro nový rok a doplní odkazy na něj.
+
+          - Šablonou je archiv předchozího roku; z něj se odstraní viditelné zprávy
+            (vše mezi začátkem seznamu zpráv a značkou AUTO-ARCHIV), upraví se titulek
+            a nadpis „Zprávy z roku …“.
+          - Do rozbalovacího menu Archiv ve všech stránkách přidá nový rok nahoru.
+          - Na všech stránkách arch*.html přidá do „Zprávy z dřívějších let“ nový rámeček
+            a na přehledovou stránku ArchivZprav.html nový rok.
+          - Když už vše existuje, nic nemění (lze bezpečně spustit opakovaně).
+          """
+          import glob, os, re, sys
+          from datetime import datetime
+          from zoneinfo import ZoneInfo
+
+          ROOT = sys.argv[1] if len(sys.argv) > 1 else "."
+          ROK = int(sys.argv[2]) if len(sys.argv) > 2 and sys.argv[2].strip() else datetime.now(ZoneInfo("Europe/Prague")).year
+          ZNACKA = "<!-- AUTO-ARCHIV:"
+
+
+          def cti(p):
+              with open(p, "rb") as f:
+                  return f.read().decode("utf-8")
+
+
+          def pis(p, s):
+              with open(p, "wb") as f:
+                  f.write(s.encode("utf-8"))
+
+
+          def roky_archivu():
+              return sorted(int(m.group(1)) for f in glob.glob(os.path.join(ROOT, "arch20*.html"))
+                            if (m := re.fullmatch(r"arch(20\d\d)\.html", os.path.basename(f))))
+
+
+          def zaloz_archiv():
+              cil = os.path.join(ROOT, f"arch{ROK}.html")
+              if os.path.exists(cil):
+                  print(f"arch{ROK}.html už existuje, zakládat ho není třeba.")
+                  return True
+              starsi = [r for r in roky_archivu() if r < ROK]
+              if not starsi:
+                  print("CHYBA: není žádný starší archiv, ze kterého by šlo vyjít.")
+                  return False
+              vzor = starsi[-1]
+              s = cti(os.path.join(ROOT, f"arch{vzor}.html"))
+              i = s.find(ZNACKA)
+              konec_menu = s.rfind("END  right menu", 0, i if i >= 0 else len(s))
+              if i < 0 or konec_menu < 0:
+                  print(f"CHYBA: arch{vzor}.html nemá značku AUTO-ARCHIV, nový archiv nelze bezpečně založit.")
+                  return False
+              m = re.compile(r'<div class="row">\s*<div class="twelve columns">[^\n]*\n').search(s, konec_menu)
+              if not m or m.end() > i:
+                  print(f"CHYBA: v arch{vzor}.html jsem nenašel začátek seznamu zpráv.")
+                  return False
+              nl = "\r\n" if "\r\n" in s else "\n"
+              s = s[:m.end()] + nl + s[i:]
+              s = re.sub(r"(<title>[^<]*?)\b20\d\d\b", rf"\g<1>{ROK}", s, count=1)
+              s = re.sub(r"Zprávy z roku 20\d\d(\s*</a>)", rf"Zprávy z roku {ROK}\1", s, count=1)
+              pis(cil, s)
+              print(f"Založen arch{ROK}.html (podle arch{vzor}.html).")
+              return True
+
+
+          def dopln_menu(s):
+              if re.search(rf'<a href="arch{ROK}\.html">\s*{ROK}\s*</a>', s):
+                  return s
+              m = re.search(r'([ \t]*)<li class="has-flyout"><a href="arch(20\d\d)\.html">\s*20\d\d\s*</a></li>', s)
+              if not m or int(m.group(2)) > ROK:
+                  return s
+              nl = "\r\n" if "\r\n" in s else "\n"
+              radek = f'{m.group(1)}<li class="has-flyout"><a href="arch{ROK}.html">{ROK}</a></li>{nl}'
+              return s[:m.start()] + radek + s[m.start():]
+
+
+          def dopln_ramecek(s):
+              if re.search(rf'class="box p" href="arch{ROK}\.html"', s):
+                  return s
+              m = re.search(r'([ \t]*)<div class="two columns"\s*>\s*<a class="box p" href="arch(20\d\d)\.html"', s)
+              if not m or int(m.group(2)) > ROK:
+                  return s
+              nl = "\r\n" if "\r\n" in s else "\n"
+              od = m.group(1)
+              blok = (f'{od}<div class="two columns" >{nl}'
+                      f'{od}  <a class="box p" href="arch{ROK}.html" target="_self"title="Zprávy z roku {ROK}"> {ROK}</a>{nl}'
+                      f'{od}</div>{nl}')
+              return s[:m.start()] + blok + s[m.start():]
+
+
+          def dopln_prehled(s):
+              if re.search(rf'class="box p az-r" href="arch{ROK}\.html"', s):
+                  return s
+              m = re.search(r'([ \t]*)<a class="box p az-r" href="arch(20\d\d)\.html"', s)
+              if not m or int(m.group(2)) > ROK:
+                  return s
+              nl = "\r\n" if "\r\n" in s else "\n"
+              radek = f'{m.group(1)}<a class="box p az-r" href="arch{ROK}.html" title="Zprávy z roku {ROK}">{ROK}</a>{nl}'
+              return s[:m.start()] + radek + s[m.start():]
+
+
+          def main():
+              if not zaloz_archiv():
+                  sys.exit(1)
+              zmeneno = 0
+              for p in sorted(glob.glob(os.path.join(ROOT, "*.html"))):
+                  s = cti(p)
+                  n = dopln_menu(s)
+                  if re.fullmatch(r"arch20\d\d\.html", os.path.basename(p)):
+                      n = dopln_ramecek(n)
+                  if os.path.basename(p) == "ArchivZprav.html":
+                      n = dopln_prehled(n)
+                  if n != s:
+                      pis(p, n)
+                      zmeneno += 1
+              print(f"Odkaz na rok {ROK} doplněn do {zmeneno} stránek.")
+
+
+          if __name__ == "__main__":
+              main()
+          PYEOF
+          python3 /tmp/novyrok.py . "${{ inputs.rok }}"
+
+      - name: Uložit změny
+        run: |
+          git config user.name "NovyRok"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A "*.html"
+          if git diff --cached --quiet; then
+            echo "Nic se nezměnilo."
+            exit 0
+          fi
+          git commit -m "NovyRok: archiv pro nový rok"
+          git push
+          gh api -X POST "repos/${{ github.repository }}/pages/builds" || true
+        env:
+          GH_TOKEN: ${{ github.token }}
