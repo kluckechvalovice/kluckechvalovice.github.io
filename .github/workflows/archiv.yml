@@ -1,4 +1,5 @@
 # Archivář: po každé změně úvodní stránky přenese nové zprávy do archYYYY.html
+# a doplní narození a poslední rozloučení na ArchivZprav.html (Kronika)
 name: Archivace zpráv z úvodní stránky
 
 on:
@@ -66,9 +67,10 @@ jobs:
           def zaznamy_z_indexu(s):
               s = bez_komentaru(s)
               out = []
-              for m in re.finditer(r'<div class="three columns">\s*<h3>(.*?)</h3>(.*?)</div>', s, re.S):
-                  nadpis = re.sub(r"\s+", " ", m.group(1)).strip()
-                  telo = m.group(2)
+              for m in re.finditer(r'<div class="three columns">\s*<h3([^>]*)>(.*?)</h3>(.*?)</div>', s, re.S):
+                  hesla = " ".join(re.findall(r'data-(?:kronika|jmeno|rok)="[^"]*"', m.group(1)))
+                  nadpis = re.sub(r"\s+", " ", m.group(2)).strip()
+                  telo = m.group(3)
                   d = re.search(r'dropcap[^>]*title="([^"]*)"', telo)
                   datum = d.group(1).strip() if d else ""
                   if "/" in datum:
@@ -80,7 +82,7 @@ jobs:
                   text = re.sub(r"</?p[^>]*>", "", text)
                   text = re.sub(r"(\s*<br\s*/?>\s*)+$", "", text.strip())
                   text = re.sub(r"^(\s*<br\s*/?>\s*)+", "", text).strip()
-                  out.append({"nadpis": nadpis, "klic": klic(nadpis), "datum": datum, "fotky": fotky, "text": text})
+                  out.append({"nadpis": nadpis, "klic": klic(nadpis), "datum": datum, "fotky": fotky, "text": text, "hesla": hesla})
               return out
 
 
@@ -95,7 +97,7 @@ jobs:
               return (
                   '       <div class="blog_post">\n'
                   '          <div class="twelve columns" style="margin-bottom: 5px">         \n'
-                  f'            <h5 style="margin-bottom:0"> {z["nadpis"]} </h5>          \n'
+                  f'            <h5{(" " + z["hesla"]) if z["hesla"] else ""} style="margin-bottom:0"> {z["nadpis"]} </h5>          \n'
                   f'          <p> <span class="lsf-icon" title="calender">{z["datum"]}</span>                                 \n'
                   '           <div class="two columns">   ' + "\n           ".join(obr) + "   </div>          \n"
                   '           <div class="ten columns" >                                \n'
@@ -155,11 +157,129 @@ jobs:
           PYEOF
           python3 /tmp/archivuj.py .
 
+      - name: Doplnit narození a poslední rozloučení na ArchivZprav.html
+        run: |
+          cat > /tmp/kronika.py <<'PYEOF'
+          #!/usr/bin/env python3
+          """Kronika: z archivů sestaví na ArchivZprav.html seznamy Narození a Poslední rozloučení.
+
+          Zprávu zařadí, když má nadpis (h5 v archivu) heslo:
+              data-kronika="narozeni"  nebo  data-kronika="umrti"
+          a volitelně data-jmeno="Jméno" (jinak se použije text nadpisu)
+          a data-rok="2020" (jinak rok podle souboru archYYYY.html).
+          Seznamy se pokaždé sestaví celé znovu, takže opravy v archivu se propíší samy.
+          """
+          import glob, html, os, re, sys, unicodedata
+          from collections import OrderedDict
+
+          ROOT = sys.argv[1] if len(sys.argv) > 1 else "."
+          CIL = os.path.join(ROOT, "ArchivZprav.html")
+          DRUHY = (("narozeni", "Narození", "nar", "nahledy/Foto/2019/2019-baby.jpg"),
+                   ("umrti", "Poslední rozloučení", "um", "nahledy/Foto/2019/2019-svicka.jpg"))
+
+
+          def cti(p):
+              with open(p, "rb") as f:
+                  return f.read().decode("utf-8")
+
+
+          def pis(p, s):
+              with open(p, "wb") as f:
+                  f.write(s.encode("utf-8"))
+
+
+          def slug(t):
+              t = unicodedata.normalize("NFKD", t).encode("ascii", "ignore").decode().lower()
+              return re.sub(r"[^a-z0-9]+", "-", t).strip("-")
+
+
+          def attr(a, jmeno):
+              m = re.search(rf'{jmeno}="([^"]*)"', a)
+              return m.group(1).strip() if m else None
+
+
+          def sber():
+              zaznamy = {d[0]: [] for d in DRUHY}
+              for p in sorted(glob.glob(os.path.join(ROOT, "arch20*.html"))):
+                  jm = os.path.basename(p)
+                  if not re.fullmatch(r"arch20\d\d\.html", jm):
+                      continue
+                  s = cti(p)
+                  komentare = [(m.start(), m.end()) for m in re.finditer(r"<!--.*?-->", s, re.S)]
+                  zmena = False
+                  for m in list(re.finditer(r"<h5\b([^>]*)>(.*?)</h5>", s, re.S))[::-1]:
+                      a = m.group(1)
+                      druh = attr(a, "data-kronika")
+                      if druh not in zaznamy or any(x <= m.start() < y for x, y in komentare):
+                          continue
+                      nadpis = re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", "", m.group(2)))).strip()
+                      jmeno = attr(a, "data-jmeno") or nadpis
+                      rok = attr(a, "data-rok") or jm[4:8]
+                      ident = attr(a, "id")
+                      if not ident:
+                          ident = ("n-" if druh == "narozeni" else "z-") + slug(jmeno) + "-" + rok
+                          while f'id="{ident}"' in s:
+                              ident += "b"
+                          s = s[:m.start()] + f'<h5 id="{ident}"' + a + ">" + m.group(2) + "</h5>" + s[m.end():]
+                          zmena = True
+                      zaznamy[druh].append((int(rok), jmeno, f"{jm}#{ident}", m.start()))
+                  if zmena:
+                      pis(p, s)
+                      print(f"Doplněna kotva do {jm}")
+              return zaznamy
+
+
+          def skupiny(L):
+              g = OrderedDict()
+              for rok, jmeno, odkaz, poz in sorted(L, key=lambda x: (-x[0], x[2].split("#")[0], x[3])):
+                  g.setdefault(rok, []).append((jmeno, odkaz))
+              return g
+
+
+          def main():
+              s = cti(CIL)
+              nl = "\r\n" if "\r\n" in s else "\n"
+              z = sber()
+              karty, sloupce = "", ""
+              for druh, nazev, pref, img in DRUHY:
+                  g = skupiny(z[druh])
+                  roky = " ".join(f'<a href="#{pref}-{r}" title="{nazev} {r}">{r}{" (" + str(len(v)) + ")" if len(v) > 1 else ""}</a>'
+                                  for r, v in g.items())
+                  karty += (f'        <div class="az-karta" tabindex="0">{nl}'
+                            f'          <img src="{img}" alt="{nazev}">{nl}'
+                            f'          <div class="az-pop">{roky}</div>{nl}'
+                            f'          <div class="az-nazev">{nazev} <span>{len(z[druh])}</span></div>{nl}'
+                            f'        </div>{nl}')
+                  radky = "".join(f'          <div class="az-kr-rok" id="{pref}-{r}"><b>{r}</b> '
+                                  + " · ".join(f'<a href="{o}">{html.escape(j)}</a>' for j, o in v) + f"</div>{nl}"
+                                  for r, v in g.items())
+                  sloupce += f'        <div class="az-kr-sl">{nl}          <h4>{nazev}</h4>{nl}{radky}        </div>{nl}'
+              puvodni = s
+              for znacka, obsah in (("KRONIKA-KARTY", karty), ("KRONIKA-SEZNAM", sloupce)):
+                  a = s.find(f"<!-- {znacka} -->")
+                  b = s.find(f"<!-- /{znacka} -->")
+                  if a < 0 or b < 0:
+                      print(f"CHYBA: v ArchivZprav.html chybí značka {znacka}.")
+                      sys.exit(1)
+                  a += len(f"<!-- {znacka} -->")
+                  s = s[:a] + nl + obsah + "        " + s[b:]
+              if s != puvodni:
+                  pis(CIL, s)
+                  print(f"Kronika aktualizována: narození {len(z['narozeni'])}, rozloučení {len(z['umrti'])}.")
+              else:
+                  print("Kronika beze změny.")
+
+
+          if __name__ == "__main__":
+              main()
+          PYEOF
+          python3 /tmp/kronika.py .
+
       - name: Uložit změny
         run: |
           git config user.name "Archivář"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A arch20*.html .github/archiv-stav.json
+          git add -A arch20*.html ArchivZprav.html .github/archiv-stav.json
           if git diff --cached --quiet; then
             echo "Nic nového k archivaci."
             exit 0
